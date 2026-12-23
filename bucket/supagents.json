@@ -1,0 +1,22 @@
+{
+    "version": "3.0.1",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/fmind/supagents/releases/download/v3.0.1/supagents_3.0.1_windows_amd64.zip",
+            "bin": [
+                "supagents.exe"
+            ],
+            "hash": "fee29bb10116936c4ae7eca62af449c66f44e19351529355094f9ab4f88f0da6"
+        },
+        "arm64": {
+            "url": "https://github.com/fmind/supagents/releases/download/v3.0.1/supagents_3.0.1_windows_arm64.zip",
+            "bin": [
+                "supagents.exe"
+            ],
+            "hash": "c583393e3f9dcd887be756fad1d27f0568e019eaf382a450cfab7cec37f7e4bd"
+        }
+    },
+    "homepage": "https://github.com/fmind/supagents",
+    "license": "MIT",
+    "description": "Compile shared Markdown subagent roles across AI coding tools"
+}
