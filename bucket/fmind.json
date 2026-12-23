@@ -1,0 +1,22 @@
+{
+    "version": "5.0.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/fmind/cli/releases/download/v5.0.0/fmind_5.0.0_windows_amd64.zip",
+            "bin": [
+                "fmind.exe"
+            ],
+            "hash": "e144a521ffb1f585ee8b7aa4bdaa8a3d4857401e0adf0830e145de7eb5617bd8"
+        },
+        "arm64": {
+            "url": "https://github.com/fmind/cli/releases/download/v5.0.0/fmind_5.0.0_windows_arm64.zip",
+            "bin": [
+                "fmind.exe"
+            ],
+            "hash": "18c58da71493e6fadc9497cbe2b070ec4c78101fba0e003181136ca4c49763e3"
+        }
+    },
+    "homepage": "https://www.fmind.dev/",
+    "license": "MIT",
+    "description": "Read Médéric Hurier's portfolio and daily tech news from the terminal"
+}
