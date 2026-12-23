@@ -1,19 +1,19 @@
 {
-    "version": "3.0.1",
+    "version": "3.0.2",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/fmind/supagents/releases/download/v3.0.1/supagents_3.0.1_windows_amd64.zip",
+            "url": "https://github.com/fmind/supagents/releases/download/v3.0.2/supagents_3.0.2_windows_amd64.zip",
             "bin": [
                 "supagents.exe"
             ],
-            "hash": "fee29bb10116936c4ae7eca62af449c66f44e19351529355094f9ab4f88f0da6"
+            "hash": "dcf0fe4d073b34b59ef5f9398ee25559d254fb03b6ad57a417f1185eb7c0936c"
         },
         "arm64": {
-            "url": "https://github.com/fmind/supagents/releases/download/v3.0.1/supagents_3.0.1_windows_arm64.zip",
+            "url": "https://github.com/fmind/supagents/releases/download/v3.0.2/supagents_3.0.2_windows_arm64.zip",
             "bin": [
                 "supagents.exe"
             ],
-            "hash": "c583393e3f9dcd887be756fad1d27f0568e019eaf382a450cfab7cec37f7e4bd"
+            "hash": "e917fae68f31f9321425c6465ac482fa9af86900585e68c3a4873d6637825f44"
         }
     },
     "homepage": "https://github.com/fmind/supagents",
