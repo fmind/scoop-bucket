@@ -43,7 +43,8 @@ jobs:
             esac
             jq -e --arg tool "$tool" --arg repo "$repo" '
               . as $root
-              | (keys_unsorted | sort) == ["architecture", "description", "homepage", "license", "version"]
+              | ((keys_unsorted - ["$schema"]) | sort) == ["architecture", "description", "homepage", "license", "version"]
+              and ((has("$schema") | not) or (.["$schema"] == "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json"))
               and (.version | type == "string" and test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))
               and (.homepage | type == "string" and test("\\Ahttps://"))
               and (.license == "MIT")

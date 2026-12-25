@@ -125,6 +125,7 @@ jobs:
           done
           manifest="${RUNNER_TEMP}/${TOOL}.json"
           jq --indent 4 -n \
+            --arg schema "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json" \
             --arg version "$VERSION" \
             --arg url64 "${urls[amd64]}" \
             --arg hash64 "${hashes[amd64]}" \
@@ -135,6 +136,7 @@ jobs:
             --arg license "MIT" \
             --arg description "$DESCRIPTION" \
             '{
+              "$schema": $schema,
               version: $version,
               architecture: {
                 "64bit": { url: $url64, bin: [$bin], hash: $hash64 },
@@ -146,7 +148,8 @@ jobs:
             }' >"$manifest"
           jq -e --arg tool "$TOOL" --arg repo "$UPSTREAM" '
             . as $root
-            | (keys_unsorted | sort) == ["architecture", "description", "homepage", "license", "version"]
+            | (keys_unsorted | sort) == ["$schema", "architecture", "description", "homepage", "license", "version"]
+            and (.["$schema"] == "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json")
             and (.version | type == "string" and test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))
             and (.homepage | type == "string" and test("\\Ahttps://"))
             and (.license == "MIT")
