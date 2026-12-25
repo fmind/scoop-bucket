@@ -1,19 +1,19 @@
 {
-    "version": "7.0.0",
+    "version": "7.0.1",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/fmind/cli/releases/download/v7.0.0/fmind_7.0.0_windows_amd64.zip",
+            "url": "https://github.com/fmind/cli/releases/download/v7.0.1/fmind_7.0.1_windows_amd64.zip",
             "bin": [
                 "fmind.exe"
             ],
-            "hash": "e8c2a94b4f38f79d646eec51c92201479c6d06a05f688443feb6c70c721f97da"
+            "hash": "d74a288e3acec6599591c8cfc07e1591f4f76880e50f8485b00b0708d4ae1fa6"
         },
         "arm64": {
-            "url": "https://github.com/fmind/cli/releases/download/v7.0.0/fmind_7.0.0_windows_arm64.zip",
+            "url": "https://github.com/fmind/cli/releases/download/v7.0.1/fmind_7.0.1_windows_arm64.zip",
             "bin": [
                 "fmind.exe"
             ],
-            "hash": "26be8adead9255641d43db1b16f31f499a9d5391ffbe58735d402f2bf9cfba4e"
+            "hash": "49781ae28e286685d5551906e3001d940a4043d6b79cf0ce88cb7b42b1b14227"
         }
     },
     "homepage": "https://www.fmind.dev/",
