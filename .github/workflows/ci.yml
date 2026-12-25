@@ -13,6 +13,8 @@ defaults:
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+env:
+  MISE_LOCKED: "1"
 jobs:
   validate:
     name: Validate Scoop manifests
@@ -25,6 +27,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install mise and locked tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          min_version: "2026.12.12"
+          minimum_release_age: 2d
+          install_args: --locked
+          cache: true
+          cache_key: "{{cache_key_prefix}}-{{platform}}-{{#if version}}{{version}}-{{/if}}p{{cache_period}}-${{ hashFiles('mise.lock') }}"
+      - name: Run repository gate
+        run: mise run all
       - name: Validate declarative manifests
         run: |
           set -euo pipefail
@@ -63,3 +75,5 @@ jobs:
               ))
             ' "$file" >/dev/null
           done
+      - name: Verify working tree is clean
+        run: git status --short && [ -z "$(git status --porcelain)" ]
