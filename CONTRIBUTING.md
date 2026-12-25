@@ -1,6 +1,6 @@
 # Contributing
 
-Manifests under `bucket/` are generated automatically by GoReleaser on each tagged release. Do not edit them by hand or open pull requests to update manifest versions here.
+Manifests under `bucket/` are updated automatically by a verified GitHub Actions workflow on each tagged release. Do not edit them by hand or open pull requests to update manifest versions here.
 
 Open issues and pull requests in the upstream tool repository listed in [README.md](README.md) instead.
 
