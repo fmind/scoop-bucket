@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+# Docs: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions: {}
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+jobs:
+  validate:
+    name: Validate Scoop manifests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate declarative manifests
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          manifests=(bucket/*.json)
+          test "${#manifests[@]}" -gt 0
+          for file in "${manifests[@]}"; do
+            tool="$(basename "$file" .json)"
+            case "$tool" in
+              fmind) repo="fmind/cli" ;;
+              supagents) repo="fmind/supagents" ;;
+              *)
+                echo "unexpected manifest: $file" >&2
+                exit 1
+                ;;
+            esac
+            jq -e --arg tool "$tool" --arg repo "$repo" '
+              . as $root
+              | (keys_unsorted | sort) == ["architecture", "description", "homepage", "license", "version"]
+              and (.version | type == "string" and test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))
+              and (.homepage | type == "string" and test("\\Ahttps://"))
+              and (.license == "MIT")
+              and (.description | type == "string" and length > 0)
+              and (.architecture | type == "object" and (keys_unsorted | sort) == ["64bit", "arm64"])
+              and ([
+                {key: "64bit", arch: "amd64"},
+                {key: "arm64", arch: "arm64"}
+              ] | all(
+                . as $a
+                | $root.architecture[$a.key] as $entry
+                | ($entry | type == "object" and (keys_unsorted | sort) == ["bin", "hash", "url"])
+                and ($entry.bin == [$tool + ".exe"])
+                and ($entry.hash | type == "string" and test("\\A[0-9a-f]{64}\\z"))
+                and ($entry.url == ("https://github.com/" + $repo + "/releases/download/v" + $root.version + "/" + $tool + "_" + $root.version + "_windows_" + $a.arch + ".zip"))
+              ))
+            ' "$file" >/dev/null
+          done
