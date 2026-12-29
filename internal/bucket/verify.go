@@ -176,14 +176,23 @@ func resolveRequestedTag(requested, latest string, stdout io.Writer) (tag string
 	if requested == "" {
 		return latest, false, nil
 	}
-	if _, _, perr := ParseStableTag(requested); perr != nil {
+	reqVer, _, perr := ParseStableTag(requested)
+	if perr != nil {
 		return "", false, perr
 	}
-	if requested != latest {
+	latestVer, _, lerr := ParseStableTag(latest)
+	if lerr != nil {
+		return "", false, lerr
+	}
+	cmpRes := reqVer.Compare(latestVer)
+	if cmpRes < 0 {
 		if stdout != nil {
 			_, _ = fmt.Fprintf(stdout, "skipping non-latest tag %s (latest is %s)\n", requested, latest)
 		}
 		return "", true, nil
+	}
+	if cmpRes > 0 {
+		return "", false, fmt.Errorf("requested tag %s is newer than latest published release %s", requested, latest)
 	}
 	return requested, false, nil
 }

@@ -633,7 +633,7 @@ func TestVerifySuccessAndSkip(t *testing.T) {
 		t.Fatalf("unexpected GITHUB_OUTPUT:\n%s", string(outBytes))
 	}
 
-	// Non-latest tag skips cleanly.
+	// Older non-latest tag skips cleanly.
 	skipOut := filepath.Join(t.TempDir(), "skip_out")
 	var stdout bytes.Buffer
 	skipRes, err := bucket.Verify(t.Context(), bucket.VerifyOptions{
@@ -657,6 +657,17 @@ func TestVerifySuccessAndSkip(t *testing.T) {
 	}
 	if strings.TrimSpace(string(skipBytes)) != "skip=true" {
 		t.Fatalf("unexpected skip output: %q", string(skipBytes))
+	}
+
+	// Requested tag newer than latest published release fails closed.
+	if _, newerErr := bucket.Verify(t.Context(), bucket.VerifyOptions{
+		Root:   dir,
+		Tool:   "alpha",
+		Tag:    "v10.0.1",
+		Ref:    bucket.RequiredRef,
+		Runner: runner,
+	}); newerErr == nil || !strings.Contains(newerErr.Error(), "newer than latest") {
+		t.Fatalf("expected newer-tag refusal, got %v", newerErr)
 	}
 }
 
