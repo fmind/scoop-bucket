@@ -35,6 +35,7 @@ lychee = "0.24.2"
 # Used implicitly by arbitre (check) to lint workflow run: scripts.
 shellcheck = "0.12.0"
 typos = "1.53.0"
+vale = "3.33.1"
 
 [tasks.all]
 description = "Run check and test in parallel, then build"
@@ -45,10 +46,6 @@ run = [{ task = "build" }]
 description = "Compile all Go packages"
 env = { CGO_ENABLED = "0" }
 run = "go build -trimpath ./..."
-
-[tasks.caps]
-description = "Audit Go dependency capabilities with Google Capslock (requires network on first run)"
-run = "go tool -modfile=tools/capslock.mod capslock -packages=./..."
 
 [tasks.check]
 description = "Run all offline static checks"
@@ -65,6 +62,7 @@ run = [
   "lefthook validate",
   "dprint check",
   "typos",
+  "vale --no-global --config .vale.ini --output=line README.md CONTRIBUTING.md",
   'lychee --offline --hidden --exclude-path "^\.git/" --include-fragments=full --no-progress --extensions md .',
   "arbitre",
   "betterleaks config check --config .betterleaks.toml",
@@ -91,7 +89,6 @@ description = "Audit Go tools, mise lock, workflows, and documentation links onl
 output = "summary"
 run = [
   { task = "vuln" },
-  { task = "caps" },
   "mise audit --no-global",
   "arbitre --online=strict --strict-exit",
   'lychee --hidden --exclude-path "^\.git/" --include-fragments --no-progress --max-concurrency 4 --retry-wait-time 5 --timeout 20 --max-retries 5 --extensions md .',
@@ -103,15 +100,13 @@ env.TZ = "UTC"
 run = "gotestsum --format pkgname --format-hide-empty-pkg -- -race -count=1 -shuffle=on ./..."
 
 [tasks.upgrade]
-description = "Upgrade Go deps, mise pins, GitHub Actions SHAs, and dprint plugins"
+description = "Upgrade Go deps, GitHub Actions SHAs, and dprint plugins"
 run = [
-  "dot tool mise upgrade",
-  "mise exec -- go get -u ./...",
-  "mise exec -- go get -modfile=tools/capslock.mod -u tool",
-  "mise exec -- go get -modfile=tools/govulncheck.mod -u tool",
-  "mise exec -- go mod tidy",
-  "mise exec -- arbitre update --apply",
-  "mise exec -- dprint config update --minimum-dependency-age P2D --yes",
+  "go get -u ./...",
+  "go get -modfile=tools/govulncheck.mod -u tool",
+  "go mod tidy",
+  "arbitre update --apply",
+  "dprint config update --minimum-dependency-age P2D --yes",
 ]
 
 [tasks.vuln]
