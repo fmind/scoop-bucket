@@ -1,5 +1,7 @@
 # fmind/scoop-bucket
 
+[![CI](https://github.com/fmind/scoop-bucket/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fmind/scoop-bucket/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-174EA6)](LICENSE)
+
 [Scoop](https://scoop.sh/) bucket for [fmind](https://www.fmind.dev/) command-line tools on Windows x64 and ARM64 (no 32-bit builds).
 
 macOS and Linux users can install `bf`, `fmind`, and `supagents` through the [fmind Homebrew tap](https://github.com/fmind/homebrew-tap) (`bf` supports macOS and Linux only).
@@ -47,7 +49,7 @@ scoop bucket rm fmind # optional: remove the bucket
 
 Manifests under `bucket/` are updated automatically by a verified GitHub Actions workflow on each stable release.
 
-Open issues or pull requests in the upstream tool repository rather than editing `bucket/` directly.
+Issues are disabled on this repository. Open tool issues and feature pull requests in the upstream repository listed in [Available tools](#available-tools) rather than editing `bucket/` here.
 
 ## Security
 

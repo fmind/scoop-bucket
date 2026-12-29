@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 env:
   MISE_LOCKED: "1"
+  MISE_LOCKED_VERIFY_PROVENANCE: "1"
 jobs:
   scan:
     name: Full-history and online audit
@@ -28,18 +29,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Install mise and security tools
+      - name: Install mise and locked tools
         id: setup
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           min_version: "2026.12.12"
           minimum_release_age: 2d
-          install_args: --locked -- arbitre betterleaks lychee shellcheck
+          install_args: --locked
           cache: false
       - name: Scan complete Git history
-        run: betterleaks git --config .betterleaks.toml --redact=100 --no-banner
+        run: betterleaks git --config .betterleaks.toml --include=history,merges,commit-messages,tag-messages --redact=100 --no-banner
       - name: Run online security audit
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: mise run secure

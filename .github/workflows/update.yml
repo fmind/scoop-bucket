@@ -23,12 +23,18 @@ concurrency:
   group: update-${{ inputs.tool }}
   cancel-in-progress: false
 jobs:
-  update:
-    name: Verify release and update manifest
+  verify:
+    name: Verify release archives
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
-      contents: write # commit verified manifest updates via the Contents API
+      contents: read
+    outputs:
+      skip: ${{ steps.target.outputs.skip }}
+      tag: ${{ steps.target.outputs.tag }}
+      version: ${{ steps.target.outputs.version }}
+      hash_amd64: ${{ steps.verify.outputs.hash_amd64 }}
+      hash_arm64: ${{ steps.verify.outputs.hash_arm64 }}
     steps:
       - name: Resolve target release
         id: target
@@ -38,17 +44,13 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "refusing to run update outside refs/heads/main (got ${GITHUB_REF})" >&2
+            exit 1
+          fi
           case "$INPUT_TOOL" in
-            fmind)
-              upstream="fmind/cli"
-              homepage="https://www.fmind.dev/"
-              description="Read Médéric Hurier's portfolio and daily tech news, or bridge its MCP server"
-              ;;
-            supagents)
-              upstream="fmind/supagents"
-              homepage="https://github.com/fmind/supagents"
-              description="Compile shared Markdown subagent roles across AI coding tools"
-              ;;
+            fmind) upstream="fmind/cli" ;;
+            supagents) upstream="fmind/supagents" ;;
             *)
               echo "unsupported tool: $INPUT_TOOL" >&2
               exit 1
@@ -83,19 +85,16 @@ jobs:
           {
             echo "skip=false"
             echo "upstream=${upstream}"
-            echo "homepage=${homepage}"
-            echo "description=${description}"
             echo "tag=${tag}"
             echo "version=${tag#v}"
           } >>"$GITHUB_OUTPUT"
-      - name: Verify archives and build manifest
+      - name: Verify archives and checksums
+        id: verify
         if: ${{ steps.target.outputs.skip != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TOOL: ${{ inputs.tool }}
           UPSTREAM: ${{ steps.target.outputs.upstream }}
-          HOMEPAGE: ${{ steps.target.outputs.homepage }}
-          DESCRIPTION: ${{ steps.target.outputs.description }}
           TAG: ${{ steps.target.outputs.tag }}
           VERSION: ${{ steps.target.outputs.version }}
         run: |
@@ -104,11 +103,11 @@ jobs:
           signer_workflow="${UPSTREAM}/.github/workflows/cd.yml"
           tmp_dir="$(mktemp -d)"
           trap 'rm -rf "$tmp_dir"' EXIT
-          declare -A urls hashes
+          declare -A hashes
           for arch in amd64 arm64; do
             url="https://github.com/${UPSTREAM}/releases/download/${TAG}/${TOOL}_${VERSION}_windows_${arch}.zip"
             archive="${tmp_dir}/${TOOL}_${VERSION}_windows_${arch}.zip"
-            curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --output "$archive" "$url"
+            curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 15 --max-time 120 --retry 3 --output "$archive" "$url"
             gh attestation verify "$archive" \
               --repo "$UPSTREAM" \
               --deny-self-hosted-runners \
@@ -120,21 +119,77 @@ jobs:
               echo "unexpected digest for ${archive}: ${digest}" >&2
               exit 1
             fi
-            urls["$arch"]="$url"
             hashes["$arch"]="$digest"
           done
+          if [ "${hashes[amd64]}" = "${hashes[arm64]}" ]; then
+            echo "refusing identical hashes for amd64 and arm64 archives" >&2
+            exit 1
+          fi
+          {
+            echo "hash_amd64=${hashes[amd64]}"
+            echo "hash_arm64=${hashes[arm64]}"
+          } >>"$GITHUB_OUTPUT"
+  commit:
+    name: Build and commit verified manifest
+    needs: verify
+    if: ${{ github.ref == 'refs/heads/main' && needs.verify.outputs.skip != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # commit verified manifest updates via the Contents API
+    steps:
+      - name: Build and validate manifest
+        env:
+          TOOL: ${{ inputs.tool }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          HASH_AMD64: ${{ needs.verify.outputs.hash_amd64 }}
+          HASH_ARM64: ${{ needs.verify.outputs.hash_arm64 }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "refusing to commit manifest outside refs/heads/main (got ${GITHUB_REF})" >&2
+            exit 1
+          fi
+          case "$TOOL" in
+            fmind)
+              upstream="fmind/cli"
+              homepage="https://www.fmind.dev/"
+              description="Read Médéric Hurier's portfolio and daily tech news, or bridge its MCP server"
+              ;;
+            supagents)
+              upstream="fmind/supagents"
+              homepage="https://github.com/fmind/supagents"
+              description="Compile shared Markdown subagent roles across AI coding tools"
+              ;;
+            *)
+              echo "unsupported tool: $TOOL" >&2
+              exit 1
+              ;;
+          esac
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "${TAG#v}" != "$VERSION" ]; then
+            echo "invalid tag/version pair: ${TAG} / ${VERSION}" >&2
+            exit 1
+          fi
+          if [[ ! "$HASH_AMD64" =~ ^[0-9a-f]{64}$ ]] || [[ ! "$HASH_ARM64" =~ ^[0-9a-f]{64}$ ]] || [ "$HASH_AMD64" = "$HASH_ARM64" ]; then
+            echo "invalid archive hashes" >&2
+            exit 1
+          fi
+          url64="https://github.com/${upstream}/releases/download/${TAG}/${TOOL}_${VERSION}_windows_amd64.zip"
+          url_arm="https://github.com/${upstream}/releases/download/${TAG}/${TOOL}_${VERSION}_windows_arm64.zip"
+          bin_name="${TOOL}.exe"
           manifest="${RUNNER_TEMP}/${TOOL}.json"
           jq --indent 4 -n \
             --arg schema "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json" \
             --arg version "$VERSION" \
-            --arg url64 "${urls[amd64]}" \
-            --arg hash64 "${hashes[amd64]}" \
-            --arg url_arm "${urls[arm64]}" \
-            --arg hash_arm "${hashes[arm64]}" \
+            --arg url64 "$url64" \
+            --arg hash64 "$HASH_AMD64" \
+            --arg url_arm "$url_arm" \
+            --arg hash_arm "$HASH_ARM64" \
             --arg bin "$bin_name" \
-            --arg homepage "$HOMEPAGE" \
+            --arg homepage "$homepage" \
             --arg license "MIT" \
-            --arg description "$DESCRIPTION" \
+            --arg description "$description" \
             '{
               "$schema": $schema,
               version: $version,
@@ -146,15 +201,16 @@ jobs:
               license: $license,
               description: $description
             }' >"$manifest"
-          jq -e --arg tool "$TOOL" --arg repo "$UPSTREAM" '
+          jq -e --arg tool "$TOOL" --arg repo "$upstream" --arg homepage "$homepage" '
             . as $root
             | (keys_unsorted | sort) == ["$schema", "architecture", "description", "homepage", "license", "version"]
             and (.["$schema"] == "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json")
             and (.version | type == "string" and test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))
-            and (.homepage | type == "string" and test("\\Ahttps://"))
+            and (.homepage == $homepage)
             and (.license == "MIT")
             and (.description | type == "string" and length > 0)
             and (.architecture | type == "object" and (keys_unsorted | sort) == ["64bit", "arm64"])
+            and (.architecture["64bit"].hash != .architecture.arm64.hash)
             and ([
               {key: "64bit", arch: "amd64"},
               {key: "arm64", arch: "arm64"}
@@ -168,12 +224,11 @@ jobs:
             ))
           ' "$manifest" >/dev/null
       - name: Commit verified manifest
-        if: ${{ steps.target.outputs.skip != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TOOL: ${{ inputs.tool }}
-          TAG: ${{ steps.target.outputs.tag }}
-          VERSION: ${{ steps.target.outputs.version }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -188,21 +243,21 @@ jobs:
           for attempt in 1 2 3; do
             args=(-X PUT -f "branch=main" -f "message=chore(${TOOL}): update to ${TAG}" -f "content=${content}")
             if gh api "repos/${REPO}/contents/${target}?ref=main" >"$cur_file" 2>"$err_file"; then
-              sha="$(jq -r '.sha' "$cur_file")"
+              sha="$(jq -er '.sha' "$cur_file")"
               if [ "$sha" = "$local_sha" ]; then
                 echo "${target} already at ${TAG}"
                 exit 0
               fi
-              jq -r '.content' "$cur_file" | base64 -d >"$old_file"
-              old_version="$(jq -r '.version' "$old_file")"
+              jq -er '.content' "$cur_file" | tr -d '\n' | base64 -d >"$old_file"
+              old_version="$(jq -er '.version' "$old_file")"
               highest="$(printf '%s\n%s\n' "$old_version" "$VERSION" | LC_ALL=C sort -V | tail -n 1)"
               if [ "$old_version" != "$VERSION" ] && [ "$highest" != "$VERSION" ]; then
                 echo "refusing to downgrade ${target} from ${old_version} to ${VERSION}" >&2
                 exit 1
               fi
               if [ "$old_version" = "$VERSION" ]; then
-                old_hashes="$(jq -c '[.architecture["64bit"].hash, .architecture.arm64.hash]' "$old_file")"
-                new_hashes="$(jq -c '[.architecture["64bit"].hash, .architecture.arm64.hash]' "$manifest")"
+                old_hashes="$(jq -ec '[.architecture["64bit"].hash, .architecture.arm64.hash] | select(all(type == "string" and test("\\A[0-9a-f]{64}\\z")))' "$old_file")"
+                new_hashes="$(jq -ec '[.architecture["64bit"].hash, .architecture.arm64.hash] | select(all(type == "string" and test("\\A[0-9a-f]{64}\\z")))' "$manifest")"
                 if [ "$old_hashes" != "$new_hashes" ]; then
                   echo "refusing to replace hashes for existing version ${VERSION}" >&2
                   exit 1

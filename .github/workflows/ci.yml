@@ -34,46 +34,8 @@ jobs:
           minimum_release_age: 2d
           install_args: --locked
           cache: true
-          cache_key: "{{cache_key_prefix}}-{{platform}}-{{#if version}}{{version}}-{{/if}}p{{cache_period}}-${{ hashFiles('mise.lock') }}"
+          cache_key: "{{cache_key_prefix}}-{{platform}}-p{{cache_period}}-${{ hashFiles('mise.lock') }}"
       - name: Run repository gate
         run: mise run all
-      - name: Validate declarative manifests
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          manifests=(bucket/*.json)
-          test "${#manifests[@]}" -gt 0
-          for file in "${manifests[@]}"; do
-            tool="$(basename "$file" .json)"
-            case "$tool" in
-              fmind) repo="fmind/cli" ;;
-              supagents) repo="fmind/supagents" ;;
-              *)
-                echo "unexpected manifest: $file" >&2
-                exit 1
-                ;;
-            esac
-            jq -e --arg tool "$tool" --arg repo "$repo" '
-              . as $root
-              | ((keys_unsorted - ["$schema"]) | sort) == ["architecture", "description", "homepage", "license", "version"]
-              and ((has("$schema") | not) or (.["$schema"] == "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json"))
-              and (.version | type == "string" and test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))
-              and (.homepage | type == "string" and test("\\Ahttps://"))
-              and (.license == "MIT")
-              and (.description | type == "string" and length > 0)
-              and (.architecture | type == "object" and (keys_unsorted | sort) == ["64bit", "arm64"])
-              and ([
-                {key: "64bit", arch: "amd64"},
-                {key: "arm64", arch: "arm64"}
-              ] | all(
-                . as $a
-                | $root.architecture[$a.key] as $entry
-                | ($entry | type == "object" and (keys_unsorted | sort) == ["bin", "hash", "url"])
-                and ($entry.bin == [$tool + ".exe"])
-                and ($entry.hash | type == "string" and test("\\A[0-9a-f]{64}\\z"))
-                and ($entry.url == ("https://github.com/" + $repo + "/releases/download/v" + $root.version + "/" + $tool + "_" + $root.version + "_windows_" + $a.arch + ".zip"))
-              ))
-            ' "$file" >/dev/null
-          done
       - name: Verify working tree is clean
-        run: git status --short && [ -z "$(git status --porcelain)" ]
+        run: git status --short && status="$(git status --porcelain)" && [ -z "$status" ]

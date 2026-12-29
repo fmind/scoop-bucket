@@ -5,6 +5,7 @@
 min_version = "2026.12.12"
 
 [settings]
+disable_backends = ["asdf"]
 lockfile = true
 lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
 locked_require_checksum = true
@@ -42,6 +43,8 @@ run = [
   "lefthook validate",
   "dprint check",
   "typos",
+  "shellcheck --enable=check-extra-masked-returns,check-set-e-suppressed,require-variable-braces scripts/check-manifests.sh",
+  "scripts/check-manifests.sh",
   'lychee --offline --hidden --exclude-path "^\.git/" --include-fragments=full --no-progress --extensions md .',
   "arbitre",
   "betterleaks config check --config .betterleaks.toml",
@@ -57,11 +60,12 @@ description = "Install local Git hooks"
 run = "lefthook install"
 
 [tasks.secure]
-description = "Audit workflows and documentation links online (weekly in security.yml)"
+description = "Audit mise tools, workflows, and documentation links online (weekly in security.yml)"
 output = "summary"
 run = [
+  "mise audit --no-global",
   "arbitre --online=strict --strict-exit",
-  "lychee --include-fragments --no-progress --max-concurrency 4 --retry-wait-time 5 --timeout 20 --max-retries 5 --extensions md .",
+  'lychee --hidden --exclude-path "^\.git/" --include-fragments --no-progress --max-concurrency 4 --retry-wait-time 5 --timeout 20 --max-retries 5 --extensions md .',
 ]
 
 [tasks.upgrade]
