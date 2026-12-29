@@ -1,0 +1,14 @@
+{
+  "fmind": {
+    "repo": "fmind/cli",
+    "homepage": "https://www.fmind.dev/",
+    "description": "Read Médéric Hurier's portfolio and daily tech news, or bridge its MCP server",
+    "license": "MIT"
+  },
+  "supagents": {
+    "repo": "fmind/supagents",
+    "homepage": "https://github.com/fmind/supagents",
+    "description": "Compile shared Markdown subagent roles across AI coding tools",
+    "license": "MIT"
+  }
+}
