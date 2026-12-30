@@ -4,14 +4,15 @@
 
 [Scoop](https://scoop.sh/) bucket for [fmind](https://www.fmind.dev/) command-line tools on Windows x64 and ARM64 (no 32-bit builds).
 
-macOS and Linux users can install `bf`, `fmind`, and `supagents` through the [fmind Homebrew tap](https://github.com/fmind/homebrew-tap) (`bf` supports macOS and Linux only).
+macOS and Linux users can install `bf`, `data-gouv-fr`, `fmind`, and `supagents` through the [fmind Homebrew tap](https://github.com/fmind/homebrew-tap) (`bf` supports macOS and Linux only).
 
 ## Available tools
 
-| Manifest    | Repository                                            | Description                                                                   |
-| :---------- | :---------------------------------------------------- | :---------------------------------------------------------------------------- |
-| `fmind`     | [fmind/cli](https://github.com/fmind/cli)             | Read Médéric Hurier's portfolio and daily tech news, or bridge its MCP server |
-| `supagents` | [fmind/supagents](https://github.com/fmind/supagents) | Compile shared Markdown subagent roles across AI coding tools                 |
+| Manifest       | Repository                                                          | Description                                                                   |
+| :------------- | :------------------------------------------------------------------ | :---------------------------------------------------------------------------- |
+| `data-gouv-fr` | [fmind/data-gouv-fr-uai](https://github.com/fmind/data-gouv-fr-uai) | Search, query, and download French open datasets from data.gouv.fr            |
+| `fmind`        | [fmind/cli](https://github.com/fmind/cli)                           | Read Médéric Hurier's portfolio and daily tech news, or bridge its MCP server |
+| `supagents`    | [fmind/supagents](https://github.com/fmind/supagents)               | Compile shared Markdown subagent roles across AI coding tools                 |
 
 ## Install
 
@@ -19,11 +20,12 @@ Requires [Scoop](https://scoop.sh/) and Git (`scoop install git`) in PowerShell.
 
 ```powershell
 scoop bucket add fmind https://github.com/fmind/scoop-bucket
+scoop install fmind/data-gouv-fr
 scoop install fmind/fmind
 scoop install fmind/supagents
 ```
 
-Confirm the shim works with `fmind --version` or `supagents --version`.
+Confirm the shim works with `data-gouv-fr --version`, `fmind --version`, or `supagents --version`.
 
 Generate PowerShell completions with `<tool> completion pwsh` (see `<tool> completion --help`).
 
@@ -57,7 +59,7 @@ Issues are disabled on this repository. Open tool issues and feature pull reques
 
 Every release archive (`windows_amd64.zip` and `windows_arm64.zip`) ships with a GitHub SLSA build provenance attestation.
 
-Verify the cached Scoop archive (`~\scoop\cache\<tool>#<version>#*.zip`, or your configured `scoop config cache_path`) in PowerShell with the [GitHub CLI](https://cli.github.com/), replacing `<tool>` (`fmind` or `supagents`), `<repo>` (`cli` or `supagents`), and `<version>`:
+Verify the cached Scoop archive (`~\scoop\cache\<tool>#<version>#*.zip`, or your configured `scoop config cache_path`) in PowerShell with the [GitHub CLI](https://cli.github.com/), replacing `<tool>` (`data-gouv-fr`, `fmind`, or `supagents`), `<repo>` (`data-gouv-fr-uai`, `cli`, or `supagents`), and `<version>`:
 
 ```powershell
 $zip = (Get-Item "$env:USERPROFILE\scoop\cache\<tool>#<version>#*.zip").FullName

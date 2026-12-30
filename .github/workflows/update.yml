@@ -9,6 +9,7 @@ on:
         required: true
         type: choice
         options:
+          - data-gouv-fr
           - fmind
           - supagents
       tag:

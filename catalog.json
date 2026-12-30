@@ -1,4 +1,10 @@
 {
+  "data-gouv-fr": {
+    "repo": "fmind/data-gouv-fr-uai",
+    "homepage": "https://github.com/fmind/data-gouv-fr-uai",
+    "description": "Search, query, and download French open datasets from data.gouv.fr",
+    "license": "MIT"
+  },
   "fmind": {
     "repo": "fmind/cli",
     "homepage": "https://www.fmind.dev/",
