@@ -1,14 +1,12 @@
 # :schema https://mise.jdx.dev/schema/mise.json
 # Docs: https://mise.jdx.dev/configuration.html
 
-# Minimum mise version enforced locally and in CI; raise only for required features or CVEs.
-min_version = "2026.12.12"
-
 [settings]
 disable_backends = ["asdf"]
+locked_require_checksum = true
+locked_verify_provenance = true
 lockfile = true
 lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
-locked_require_checksum = true
 minimum_release_age = "2d"
 # Preserve child output; MISE_TASK_QUIET=false restores execution messages.
 task.quiet = true
@@ -43,18 +41,20 @@ run = [{ task = "build" }]
 
 [tasks.build]
 description = "Compile all Go packages"
-env = { CGO_ENABLED = "0" }
+env.CGO_ENABLED = "0"
 run = "go build -trimpath ./..."
 
 [tasks.check]
 description = "Run all offline static checks"
 output = "summary"
+env.BETTERLEAKS_CONFIG = ".betterleaks.toml"
 run = [
   "golangci-lint config verify",
   "golangci-lint fmt --diff",
   "golangci-lint run ./...",
   "go mod tidy -diff",
   "go mod verify",
+  "go mod verify -modfile=tools/govulncheck.mod",
   "go run ./cmd/bucket validate",
   "mise lock --check",
   "mise tasks validate",
@@ -63,8 +63,8 @@ run = [
   "typos",
   "lychee --offline .",
   "arbitre",
-  "betterleaks config check --config .betterleaks.toml",
-  "betterleaks fs . --config .betterleaks.toml --redact=100 --no-banner",
+  "betterleaks config check",
+  "betterleaks fs . --redact=100 --no-banner",
 ]
 
 [tasks.clean]
@@ -83,12 +83,14 @@ description = "Download Go modules and install local Git hooks"
 run = ["go mod download", "lefthook install"]
 
 [tasks.secure]
-description = "Audit Go tools, mise lock, workflows, and documentation links online (weekly in security.yml)"
+description = "Audit Go stdlib, workflows, and documentation links online (weekly in security.yml)"
+depends = ["vuln"]
 output = "summary"
 run = [
-  { task = "vuln" },
-  "arbitre --online=strict --strict-exit",
-  "lychee .",
+  { parallel = [
+    "arbitre --online=strict --strict-exit",
+    "lychee .",
+  ] },
 ]
 
 [tasks.test]

@@ -2,7 +2,7 @@
 
 [files]
 ignore-hidden = false
-extend-exclude = [".git/**"]
+extend-exclude = [".git/**", "bucket/**"]
 
 [default]
 locale = "en-us"
