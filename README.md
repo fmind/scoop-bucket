@@ -1,10 +1,10 @@
-# fmind/scoop-bucket
+# Fmind / Scoop Bucket
 
 [![CI](https://github.com/fmind/scoop-bucket/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fmind/scoop-bucket/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-174EA6)](LICENSE)
 
 [Scoop](https://scoop.sh/) bucket for [fmind](https://www.fmind.dev/) command-line tools on Windows x64 and ARM64 (no 32-bit builds).
 
-macOS and Linux users can install `bf`, `data-gouv-fr`, `fmind`, and `supagents` through the [fmind Homebrew tap](https://github.com/fmind/homebrew-tap) (`bf` supports macOS and Linux only).
+macOS and Linux users can install these and Unix-only tools through the [fmind Homebrew tap](https://github.com/fmind/homebrew-tap).
 
 ## Available tools
 
@@ -20,12 +20,10 @@ Requires [Scoop](https://scoop.sh/) and Git (`scoop install git`) in PowerShell.
 
 ```powershell
 scoop bucket add fmind https://github.com/fmind/scoop-bucket
-scoop install fmind/data-gouv-fr
-scoop install fmind/fmind
-scoop install fmind/supagents
+scoop install fmind/<tool>
 ```
 
-Confirm the shim works with `data-gouv-fr --version`, `fmind --version`, or `supagents --version`.
+Confirm the shim works with `<tool> --version`.
 
 Generate PowerShell completions with `<tool> completion pwsh` (see `<tool> completion --help`).
 
@@ -59,12 +57,12 @@ Issues are disabled on this repository. Open tool issues and feature pull reques
 
 Every release archive (`windows_amd64.zip` and `windows_arm64.zip`) ships with a GitHub SLSA build provenance attestation.
 
-Verify the cached Scoop archive (`~\scoop\cache\<tool>#<version>#*.zip`, or your configured `scoop config cache_path`) in PowerShell with the [GitHub CLI](https://cli.github.com/), replacing `<tool>` (`data-gouv-fr`, `fmind`, or `supagents`), `<repo>` (`data-gouv-fr-uai`, `cli`, or `supagents`), and `<version>`:
+Verify the cached Scoop archive (`~\scoop\cache\<tool>#<version>#*.zip`, or your configured `scoop config cache_path`) in PowerShell with the [GitHub CLI](https://cli.github.com/), using the matching `<owner>/<repo>` from [Available tools](#available-tools) and the installed `<version>`:
 
 ```powershell
 $zip = (Get-Item "$env:USERPROFILE\scoop\cache\<tool>#<version>#*.zip").FullName
-gh attestation verify $zip --repo fmind/<repo> --deny-self-hosted-runners `
-  --signer-workflow fmind/<repo>/.github/workflows/cd.yml --source-ref refs/tags/v<version>
+gh attestation verify $zip --repo <owner>/<repo> --deny-self-hosted-runners `
+  --signer-workflow <owner>/<repo>/.github/workflows/cd.yml --source-ref refs/tags/v<version>
 ```
 
 If you installed with `--no-cache`, download `<tool>_<version>_windows_<arch>.zip` (`amd64` or `arm64`) from the upstream GitHub Release first.
