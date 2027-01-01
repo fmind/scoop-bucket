@@ -148,7 +148,7 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "usage: bucket <command> [flags]")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "commands:")
-	_, _ = fmt.Fprintln(w, "  validate  Validate catalog.json, bucket/ manifests, and update.yml options")
+	_, _ = fmt.Fprintln(w, "  validate  Validate catalog.json, bucket/ manifests, update.yml options, and README.md")
 	_, _ = fmt.Fprintln(w, "  verify    Verify latest published release archives and SLSA attestations")
 	_, _ = fmt.Fprintln(w, "  commit    Build, validate, and commit a verified manifest via GitHub Contents API")
 }

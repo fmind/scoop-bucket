@@ -30,11 +30,28 @@ var (
 	errRedirectPolicy = errors.New("redirect policy violation")
 	errBlockedIP      = errors.New("blocked non-public IP")
 
-	cgnatPrefix     = netip.MustParsePrefix("100.64.0.0/10")
-	benchmarkPrefix = netip.MustParsePrefix("198.18.0.0/15")
-	nat64WellKnown  = netip.MustParsePrefix("64:ff9b::/96")
-	nat64Local      = netip.MustParsePrefix("64:ff9b:1::/48")
-	discardV6       = netip.MustParsePrefix("100::/64")
+	blockedIPPrefixes = []netip.Prefix{
+		netip.MustParsePrefix("0.0.0.0/8"),
+		netip.MustParsePrefix("100.64.0.0/10"),
+		netip.MustParsePrefix("192.0.0.0/24"),
+		netip.MustParsePrefix("192.0.2.0/24"),
+		netip.MustParsePrefix("198.18.0.0/15"),
+		netip.MustParsePrefix("198.51.100.0/24"),
+		netip.MustParsePrefix("203.0.113.0/24"),
+		netip.MustParsePrefix("240.0.0.0/4"),
+		netip.MustParsePrefix("::/96"),
+		netip.MustParsePrefix("::ffff:0:0:0/96"),
+		netip.MustParsePrefix("64:ff9b::/96"),
+		netip.MustParsePrefix("64:ff9b:1::/48"),
+		netip.MustParsePrefix("100::/64"),
+		netip.MustParsePrefix("2001::/32"),
+		netip.MustParsePrefix("2001:2::/48"),
+		netip.MustParsePrefix("2001:10::/28"),
+		netip.MustParsePrefix("2001:20::/28"),
+		netip.MustParsePrefix("2001:db8::/32"),
+		netip.MustParsePrefix("2002::/16"),
+		netip.MustParsePrefix("fec0::/10"),
+	}
 )
 
 // VerifyOptions configures Verify.
@@ -258,9 +275,8 @@ func pinnedPublicDialContext(dialer *net.Dialer) func(ctx context.Context, netwo
 		}
 		var firstErr error
 		for _, rawIP := range ips {
-			ip := rawIP.Unmap()
-			if !isPublicIP(ip) {
-				return nil, fmt.Errorf("%w: %s resolved to %s", errBlockedIP, host, ip)
+			if !isPublicIP(rawIP) {
+				return nil, fmt.Errorf("%w: %s resolved to %s", errBlockedIP, host, rawIP)
 			}
 		}
 		for _, rawIP := range ips {
@@ -285,8 +301,10 @@ func isPublicIP(raw netip.Addr) bool {
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
 		return false
 	}
-	if cgnatPrefix.Contains(ip) || benchmarkPrefix.Contains(ip) || nat64WellKnown.Contains(ip) || nat64Local.Contains(ip) || discardV6.Contains(ip) {
-		return false
+	for _, pfx := range blockedIPPrefixes {
+		if pfx.Contains(ip) {
+			return false
+		}
 	}
 	return true
 }
@@ -412,8 +430,8 @@ func validateZipMember(entry *zip.File, archiveName string) (string, error) {
 		return "", fmt.Errorf("disallowed zip path %q in %s", entry.Name, archiveName)
 	}
 	clean := path.Clean(entry.Name)
-	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || slicesContainsDotDot(entry.Name) {
-		return "", fmt.Errorf("disallowed traversal zip path %q in %s", entry.Name, archiveName)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || hasBadZipSegment(entry.Name) {
+		return "", fmt.Errorf("disallowed traversal or Windows-ambiguous zip path %q in %s", entry.Name, archiveName)
 	}
 	return clean, nil
 }
@@ -458,6 +476,12 @@ func verifyPEMachine(tmpRoot *os.Root, entry *zip.File, archiveName, arch string
 	if peFile.Machine != wantMachine {
 		return fmt.Errorf("PE machine 0x%x for %s in %s does not match %s (want 0x%x)", peFile.Machine, entry.Name, archiveName, arch, wantMachine)
 	}
+	if peFile.Characteristics&pe.IMAGE_FILE_EXECUTABLE_IMAGE == 0 || peFile.Characteristics&pe.IMAGE_FILE_DLL != 0 {
+		return fmt.Errorf("PE binary %s in %s is not a standalone executable (characteristics 0x%x)", entry.Name, archiveName, peFile.Characteristics)
+	}
+	if _, ok := peFile.OptionalHeader.(*pe.OptionalHeader64); !ok {
+		return fmt.Errorf("PE binary %s in %s is not PE32+ (64-bit)", entry.Name, archiveName)
+	}
 	return nil
 }
 
@@ -470,9 +494,12 @@ func hasControlByte(s string) bool {
 	return false
 }
 
-func slicesContainsDotDot(name string) bool {
+func hasBadZipSegment(name string) bool {
 	for part := range strings.SplitSeq(name, "/") {
-		if part == ".." {
+		if part == "" {
+			continue
+		}
+		if part == ".." || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
 			return true
 		}
 	}

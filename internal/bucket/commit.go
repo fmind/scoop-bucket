@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"time"
 )
 
@@ -67,6 +66,7 @@ func Commit(ctx context.Context, opts CommitOptions) (string, error) {
 			repo:      opts.Repo,
 			target:    target,
 			tool:      opts.Tool,
+			spec:      spec,
 			tag:       opts.Tag,
 			newVer:    newVer,
 			hashAMD64: opts.HashAMD64,
@@ -93,6 +93,7 @@ type commitAttemptParams struct {
 	repo      string
 	target    string
 	tool      string
+	spec      ToolSpec
 	tag       string
 	newVer    SemVer
 	hashAMD64 string
@@ -103,6 +104,9 @@ type commitAttemptParams struct {
 }
 
 func attemptCommit(ctx context.Context, gh ghClient, p commitAttemptParams) (commitSHA string, retryable bool, err error) {
+	if retry, cerr := verifyLiveCatalog(ctx, gh, p.repo, p.tool, p.spec); cerr != nil {
+		return "", retry, cerr
+	}
 	cur, found, getRetry, gerr := gh.getContent(ctx, p.repo, p.target, "main")
 	if gerr != nil {
 		return "", getRetry, gerr
@@ -134,14 +138,34 @@ func attemptCommit(ctx context.Context, gh ghClient, p commitAttemptParams) (com
 	return sha, false, nil
 }
 
+func verifyLiveCatalog(ctx context.Context, gh ghClient, repo, tool string, expected ToolSpec) (retryable bool, err error) {
+	cur, found, getRetry, gerr := gh.getContent(ctx, repo, "catalog.json", "main")
+	if gerr != nil {
+		return getRetry, gerr
+	}
+	if !found {
+		return false, errors.New("catalog.json missing on main")
+	}
+	raw, err := base64.StdEncoding.DecodeString(cur.Content)
+	if err != nil {
+		return false, fmt.Errorf("decode catalog.json on main: %w", err)
+	}
+	liveCat, err := parseCatalogBytes(raw)
+	if err != nil {
+		return false, fmt.Errorf("parse catalog.json on main: %w", err)
+	}
+	liveSpec, ok := liveCat[tool]
+	if !ok {
+		return false, fmt.Errorf("tool %q is no longer authorized in catalog.json on main", tool)
+	}
+	if liveSpec != expected {
+		return false, fmt.Errorf("tool %q spec drifted from catalog.json on main", tool)
+	}
+	return false, nil
+}
+
 func checkExistingManifest(target, encodedContent string, newVer SemVer, hashAMD64, hashARM64 string) error {
-	clean := strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\r' {
-			return -1
-		}
-		return r
-	}, encodedContent)
-	oldBytes, err := base64.StdEncoding.DecodeString(clean)
+	oldBytes, err := base64.StdEncoding.DecodeString(encodedContent)
 	if err != nil {
 		return fmt.Errorf("decode existing %s content: %w", target, err)
 	}

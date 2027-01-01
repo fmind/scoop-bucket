@@ -59,14 +59,19 @@ type zipEntrySpec struct {
 }
 
 func makeMinimalPE(machine uint16, pad byte) []byte {
-	// Minimal valid PE image accepted by stdlib debug/pe.NewFile:
-	// 96-byte DOS header (e_lfanew=0x60) + "PE\0\0" (4 bytes) + COFF FileHeader (20 bytes) + 1 byte marker.
-	buf := make([]byte, 0x60+4+20+1)
+	// Minimal valid PE32+ executable accepted by stdlib debug/pe.NewFile:
+	// 96-byte DOS header (e_lfanew=0x60) + "PE\0\0" (4) + COFF FileHeader (20) + OptionalHeader64 (240) + 1 byte marker.
+	const optHeader64Size = 0xf0
+	buf := make([]byte, 0x60+4+20+optHeader64Size+1)
 	buf[0] = 'M'
 	buf[1] = 'Z'
 	binary.LittleEndian.PutUint32(buf[0x3c:0x40], 0x60)
 	copy(buf[0x60:0x64], []byte{'P', 'E', 0, 0})
 	binary.LittleEndian.PutUint16(buf[0x64:0x66], machine)
+	binary.LittleEndian.PutUint16(buf[0x74:0x76], optHeader64Size)
+	binary.LittleEndian.PutUint16(buf[0x76:0x78], pe.IMAGE_FILE_EXECUTABLE_IMAGE)
+	binary.LittleEndian.PutUint16(buf[0x78:0x7a], 0x20b) // PE32+ magic
+	binary.LittleEndian.PutUint32(buf[0x78+108:0x78+112], 16)
 	buf[len(buf)-1] = pad
 	return buf
 }
@@ -166,6 +171,15 @@ on:
         options:
           - alpha
           - beta
+`)
+	mustWrite(t, filepath.Join(dir, "README.md"), `# Fixture Bucket
+
+## Available tools
+
+| Manifest | Repository                                    | Description    |
+| :------- | :-------------------------------------------- | :------------- |
+| `+"`alpha`"+`  | [fmind/alpha](https://github.com/fmind/alpha) | Alpha CLI tool |
+| `+"`beta`"+`   | [fmind/beta](https://github.com/fmind/beta)   | Beta CLI tool  |
 `)
 	return dir
 }
@@ -443,6 +457,46 @@ on:
 `)
 			},
 			wantErr: "invalid repo",
+		},
+		{
+			name: "missing README table",
+			mutate: func(t *testing.T, dir string) {
+				t.Helper()
+				mustWrite(t, filepath.Join(dir, "README.md"), "# Fixture Bucket\n")
+			},
+			wantErr: "missing Available tools table",
+		},
+		{
+			name: "README description drift",
+			mutate: func(t *testing.T, dir string) {
+				t.Helper()
+				mustWrite(t, filepath.Join(dir, "README.md"), `# Fixture Bucket
+
+## Available tools
+
+| Manifest | Repository | Description |
+| :------- | :--------- | :---------- |
+| `+"`alpha`"+` | [fmind/alpha](https://github.com/fmind/alpha) | Stale description |
+| `+"`beta`"+` | [fmind/beta](https://github.com/fmind/beta) | Beta CLI tool |
+`)
+			},
+			wantErr: "Available tools table does not match catalog.json",
+		},
+		{
+			name: "README unsorted rows",
+			mutate: func(t *testing.T, dir string) {
+				t.Helper()
+				mustWrite(t, filepath.Join(dir, "README.md"), `# Fixture Bucket
+
+## Available tools
+
+| Manifest | Repository | Description |
+| :------- | :--------- | :---------- |
+| `+"`beta`"+` | [fmind/beta](https://github.com/fmind/beta) | Beta CLI tool |
+| `+"`alpha`"+` | [fmind/alpha](https://github.com/fmind/alpha) | Alpha CLI tool |
+`)
+			},
+			wantErr: "Available tools table does not match catalog.json",
 		},
 	}
 
@@ -833,6 +887,48 @@ func TestVerifySecurityRefusals(t *testing.T) {
 			},
 			wantErr: "disallowed zip path",
 		},
+		{
+			name: "windows trailing dot path collision",
+			entries: []zipEntrySpec{
+				{name: "alpha.exe", mode: 0o755, body: amd64PE},
+				{name: "alpha.exe.", mode: 0o755, body: amd64PE},
+			},
+			wantErr: "Windows-ambiguous",
+		},
+		{
+			name: "windows trailing space path collision",
+			entries: []zipEntrySpec{
+				{name: "alpha.exe", mode: 0o755, body: amd64PE},
+				{name: "dir /note.txt", mode: 0o644, body: []byte("x")},
+			},
+			wantErr: "Windows-ambiguous",
+		},
+		{
+			name: "DLL instead of standalone executable",
+			entries: []zipEntrySpec{{name: "alpha.exe", mode: 0o755, body: func() []byte {
+				b := slices.Clone(amd64PE)
+				binary.LittleEndian.PutUint16(b[0x76:0x78], pe.IMAGE_FILE_EXECUTABLE_IMAGE|pe.IMAGE_FILE_DLL)
+				return b
+			}()}},
+			wantErr: "not a standalone executable",
+		},
+		{
+			name: "PE32 instead of PE32+",
+			entries: []zipEntrySpec{{name: "alpha.exe", mode: 0o755, body: func() []byte {
+				const optHeader32Size = 0xe0
+				b := make([]byte, 0x60+4+20+optHeader32Size+1)
+				b[0], b[1] = 'M', 'Z'
+				binary.LittleEndian.PutUint32(b[0x3c:0x40], 0x60)
+				copy(b[0x60:0x64], []byte{'P', 'E', 0, 0})
+				binary.LittleEndian.PutUint16(b[0x64:0x66], pe.IMAGE_FILE_MACHINE_AMD64)
+				binary.LittleEndian.PutUint16(b[0x74:0x76], optHeader32Size)
+				binary.LittleEndian.PutUint16(b[0x76:0x78], pe.IMAGE_FILE_EXECUTABLE_IMAGE)
+				binary.LittleEndian.PutUint16(b[0x78:0x7a], 0x10b) // PE32 magic
+				binary.LittleEndian.PutUint32(b[0x78+92:0x78+96], 16)
+				return b
+			}()}},
+			wantErr: "not PE32+",
+		},
 	}
 
 	for _, tc := range zipCases {
@@ -928,6 +1024,16 @@ func TestCommitLifecycleAndGuards(t *testing.T) {
 	t.Parallel()
 
 	dir := writeValidFixtureRepo(t)
+	catalogBytes, err := os.ReadFile(filepath.Join(dir, "catalog.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalogResp := fmt.Appendf(nil, `{"sha":"catsha","content":%q}`, wrapBase64(catalogBytes))
+	isCatalogGet := func(call fakeCall) bool {
+		return slices.ContainsFunc(call.args, func(arg string) bool {
+			return strings.Contains(arg, "contents/catalog.json")
+		})
+	}
 	alphaSpec := bucket.ToolSpec{
 		Repo:        "fmind/alpha",
 		Homepage:    "https://example.com/alpha",
@@ -950,6 +1056,9 @@ func TestCommitLifecycleAndGuards(t *testing.T) {
 		t.Parallel()
 		runner := &fakeRunner{
 			handler: func(call fakeCall) ([]byte, []byte, error) {
+				if isCatalogGet(call) {
+					return catalogResp, nil, nil
+				}
 				if slices.Contains(call.args, "PUT") {
 					t.Fatal("unexpected PUT on no-op")
 				}
@@ -985,7 +1094,10 @@ func TestCommitLifecycleAndGuards(t *testing.T) {
 			t.Fatal(err)
 		}
 		runner := &fakeRunner{
-			handler: func(_ fakeCall) ([]byte, []byte, error) {
+			handler: func(call fakeCall) ([]byte, []byte, error) {
+				if isCatalogGet(call) {
+					return catalogResp, nil, nil
+				}
 				return fmt.Appendf(nil, `{"sha":"deadbeef","content":%q}`, wrapBase64(v10Bytes)), nil, nil
 			},
 		}
@@ -1009,7 +1121,10 @@ func TestCommitLifecycleAndGuards(t *testing.T) {
 	t.Run("refuses same-version hash replacement", func(t *testing.T) {
 		t.Parallel()
 		runner := &fakeRunner{
-			handler: func(_ fakeCall) ([]byte, []byte, error) {
+			handler: func(call fakeCall) ([]byte, []byte, error) {
+				if isCatalogGet(call) {
+					return catalogResp, nil, nil
+				}
 				return fmt.Appendf(nil, `{"sha":"differentblobsha","content":%q}`, v1B64Wrapped), nil, nil
 			},
 		}
@@ -1030,11 +1145,75 @@ func TestCommitLifecycleAndGuards(t *testing.T) {
 		}
 	})
 
+	t.Run("refuses commit when live catalog removed or drifted or missing", func(t *testing.T) {
+		t.Parallel()
+		cases := []struct {
+			name    string
+			handler func(call fakeCall) ([]byte, []byte, error)
+			wantErr string
+		}{
+			{
+				name: "missing catalog",
+				handler: func(_ fakeCall) ([]byte, []byte, error) {
+					return nil, []byte("gh: Not Found (HTTP 404)"), errors.New("exit 1")
+				},
+				wantErr: "catalog.json missing on main",
+			},
+			{
+				name: "removed tool",
+				handler: func(_ fakeCall) ([]byte, []byte, error) {
+					removed := []byte(`{"beta":{"repo":"fmind/beta","homepage":"https://example.com/beta","description":"Beta CLI tool","license":"MIT"}}`)
+					return fmt.Appendf(nil, `{"sha":"catsha","content":%q}`, wrapBase64(removed)), nil, nil
+				},
+				wantErr: "no longer authorized in catalog.json on main",
+			},
+			{
+				name: "drifted spec",
+				handler: func(_ fakeCall) ([]byte, []byte, error) {
+					drifted := []byte(`{"alpha":{"repo":"fmind/alpha","homepage":"https://example.com/alpha","description":"Changed description","license":"MIT"}}`)
+					return fmt.Appendf(nil, `{"sha":"catsha","content":%q}`, wrapBase64(drifted)), nil, nil
+				},
+				wantErr: "spec drifted from catalog.json on main",
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				runner := &fakeRunner{
+					handler: func(call fakeCall) ([]byte, []byte, error) {
+						if slices.Contains(call.args, "PUT") {
+							t.Fatal("unexpected PUT when live catalog check fails")
+						}
+						return tc.handler(call)
+					},
+				}
+				_, cerr := bucket.Commit(t.Context(), bucket.CommitOptions{
+					Root:      dir,
+					Repo:      "fmind/scoop-bucket",
+					Tool:      "alpha",
+					Tag:       "v2.0.0",
+					Version:   "2.0.0",
+					HashAMD64: testHashARM64,
+					HashARM64: testHashOther,
+					Ref:       bucket.RequiredRef,
+					Runner:    runner,
+					Sleep:     noSleep,
+				})
+				if cerr == nil || !strings.Contains(cerr.Error(), tc.wantErr) {
+					t.Fatalf("error = %v, want substring %q", cerr, tc.wantErr)
+				}
+			})
+		}
+	})
+
 	t.Run("creates new file on 404 with canonical manifest content", func(t *testing.T) {
 		t.Parallel()
 		var putBody map[string]string
 		runner := &fakeRunner{
 			handler: func(call fakeCall) ([]byte, []byte, error) {
+				if isCatalogGet(call) {
+					return catalogResp, nil, nil
+				}
 				if slices.Contains(call.args, "PUT") {
 					if uerr := json.Unmarshal(call.stdin, &putBody); uerr != nil {
 						t.Fatalf("decode put body: %v", uerr)
@@ -1085,6 +1264,9 @@ func TestCommitLifecycleAndGuards(t *testing.T) {
 		var lastPutContent []byte
 		runner := &fakeRunner{
 			handler: func(call fakeCall) ([]byte, []byte, error) {
+				if isCatalogGet(call) {
+					return catalogResp, nil, nil
+				}
 				if slices.Contains(call.args, "PUT") {
 					var body map[string]string
 					if uerr := json.Unmarshal(call.stdin, &body); uerr != nil {
@@ -1139,6 +1321,9 @@ func TestCommitLifecycleAndGuards(t *testing.T) {
 		putTries := 0
 		runner := &fakeRunner{
 			handler: func(call fakeCall) ([]byte, []byte, error) {
+				if isCatalogGet(call) {
+					return catalogResp, nil, nil
+				}
 				if slices.Contains(call.args, "PUT") {
 					putTries++
 					return nil, []byte("gh: Unprocessable Entity (HTTP 422)"), errors.New("exit 1")
