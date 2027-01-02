@@ -83,13 +83,14 @@ description = "Download Go modules and install local Git hooks"
 run = ["go mod download", "lefthook install"]
 
 [tasks.secure]
-description = "Audit Go stdlib, workflows, and documentation links online (weekly in security.yml)"
+description = "Audit Go stdlib, mise locks, workflows, and documentation links online (weekly in security.yml)"
 depends = ["vuln"]
 output = "summary"
 run = [
   { parallel = [
     "arbitre --online=strict --strict-exit",
     "lychee .",
+    "mise audit --no-global",
   ] },
 ]
 
