@@ -1,20 +1,20 @@
 {
     "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-    "version": "16.0.0",
+    "version": "17.0.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/fmind/theme/releases/download/v16.0.0/theme_16.0.0_windows_amd64.zip",
+            "url": "https://github.com/fmind/theme/releases/download/v17.0.0/theme_17.0.0_windows_amd64.zip",
             "bin": [
                 "theme.exe"
             ],
-            "hash": "d8657fe7032d5e9bd4276763e91eeae01e915e03bfd56e2e221d33082cb1f609"
+            "hash": "c7de1c0e200eb720f8c7fd5944165506cf1e543c11e927fba5e5639eb81ea4fd"
         },
         "arm64": {
-            "url": "https://github.com/fmind/theme/releases/download/v16.0.0/theme_16.0.0_windows_arm64.zip",
+            "url": "https://github.com/fmind/theme/releases/download/v17.0.0/theme_17.0.0_windows_arm64.zip",
             "bin": [
                 "theme.exe"
             ],
-            "hash": "be37221802490cdd540284a4ad4467758a6261714c1a82d1fba937a711ed33f6"
+            "hash": "5aa98dac5c915220ff6fd3f7de91069b45144650f3d2a012a2ac920ff3fc32b8"
         }
     },
     "homepage": "https://github.com/fmind/theme",
