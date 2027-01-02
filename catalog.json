@@ -16,5 +16,11 @@
     "homepage": "https://github.com/fmind/supagents",
     "description": "Compile shared Markdown subagent roles across AI coding tools",
     "license": "MIT"
+  },
+  "theme": {
+    "repo": "fmind/theme",
+    "homepage": "https://github.com/fmind/theme",
+    "description": "Embed, sync, audit, and export Fmind design system assets",
+    "license": "MIT"
   }
 }

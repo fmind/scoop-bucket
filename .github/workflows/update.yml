@@ -12,6 +12,7 @@ on:
           - data-gouv-fr
           - fmind
           - supagents
+          - theme
       tag:
         description: Expected release tag (defaults to latest published stable)
         required: false

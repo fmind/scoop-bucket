@@ -1,0 +1,23 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    "version": "16.0.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/fmind/theme/releases/download/v16.0.0/theme_16.0.0_windows_amd64.zip",
+            "bin": [
+                "theme.exe"
+            ],
+            "hash": "d8657fe7032d5e9bd4276763e91eeae01e915e03bfd56e2e221d33082cb1f609"
+        },
+        "arm64": {
+            "url": "https://github.com/fmind/theme/releases/download/v16.0.0/theme_16.0.0_windows_arm64.zip",
+            "bin": [
+                "theme.exe"
+            ],
+            "hash": "be37221802490cdd540284a4ad4467758a6261714c1a82d1fba937a711ed33f6"
+        }
+    },
+    "homepage": "https://github.com/fmind/theme",
+    "license": "MIT",
+    "description": "Embed, sync, audit, and export Fmind design system assets"
+}
