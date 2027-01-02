@@ -1,20 +1,20 @@
 {
     "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-    "version": "9.1.0",
+    "version": "9.2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/fmind/cli/releases/download/v9.1.0/fmind_9.1.0_windows_amd64.zip",
+            "url": "https://github.com/fmind/cli/releases/download/v9.2.0/fmind_9.2.0_windows_amd64.zip",
             "bin": [
                 "fmind.exe"
             ],
-            "hash": "8aa0c4ee25032bd96aff924b125e5a45227837a0d00bfa1159bdbe9c3a1bfd00"
+            "hash": "d179a14443b8627eec8c9b9c58fd38f21988d27ed1dd453d317968041ba8651b"
         },
         "arm64": {
-            "url": "https://github.com/fmind/cli/releases/download/v9.1.0/fmind_9.1.0_windows_arm64.zip",
+            "url": "https://github.com/fmind/cli/releases/download/v9.2.0/fmind_9.2.0_windows_arm64.zip",
             "bin": [
                 "fmind.exe"
             ],
-            "hash": "d89044e617df1b3077080b709e3f5277d72b44f9535c8f8cfc4e0740d4345a30"
+            "hash": "a1a5e08d493853507dab24888c167a717ce473e6aa6d9a0c703ed9aeda71f0bb"
         }
     },
     "homepage": "https://www.fmind.dev/",
